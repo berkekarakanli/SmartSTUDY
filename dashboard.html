@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Panel | LearnAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="topbar">
+        <strong>LearnAI</strong>
+        <div>
+            <span>{{ current_user.username }}</span>
+            <a href="{{ url_for('logout') }}">Çıkış</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
+        {% endwith %}
+
+        <section class="overview">
+            <div>
+                <p class="eyebrow">LearnAI Neural Workspace</p>
+                <h1>PDF Özetleme Konsolu</h1>
+                <p class="hero-copy">PDF metnini temizler, hızlı hibrit modelle en anlamlı cümleleri seçer, kavramları ve çalışma sorularını tek panelde toplar.</p>
+                <div class="pipeline">
+                    <span>PDF temizleme</span>
+                    <span>Cümle seçimi</span>
+                    <span>Kavram analizi</span>
+                    <span>Çalışma seti</span>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat">
+                    <span>Kayıt</span>
+                    <strong>{{ note_count }}</strong>
+                </div>
+                <div class="stat">
+                    <span>Kaynak kelime</span>
+                    <strong>{{ total_source_words }}</strong>
+                </div>
+                <div class="stat">
+                    <span>Özet kelime</span>
+                    <strong>{{ total_summary_words }}</strong>
+                </div>
+                <div class="stat">
+                    <span>Ort. sıkıştırma</span>
+                    <strong>%{{ (avg_compression * 100)|round|int }}</strong>
+                </div>
+            </div>
+        </section>
+
+        <section class="workspace">
+            <form method="post" enctype="multipart/form-data" class="editor">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">Analiz</p>
+                        <h2>Yeni PDF veya metin</h2>
+                    </div>
+                    <span class="live-dot">Hazır</span>
+                </div>
+                <div class="row">
+                    <input name="title" placeholder="Not başlığı" required>
+                    <select name="method">
+                        <option value="smart" selected>Smart Hybrid</option>
+                        <option value="compare">Karşılaştır: TextRank + BERT + T5</option>
+                        <option value="textrank">4.1 TextRank</option>
+                        <option value="bert">4.2 BERT Semantik</option>
+                        <option value="t5">4.3 T5 Transformer</option>
+                        <option value="ml">ML Cümle Sıralama</option>
+                    </select>
+                </div>
+                <textarea name="text" placeholder="Ders notunu buraya yapıştır veya PDF yükle"></textarea>
+                <div class="actions">
+                    <input type="file" name="file" accept=".pdf">
+                    <button type="submit">Analiz Et</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="report-panel">
+            <div>
+                <p class="eyebrow">Rapora hizalı modeller</p>
+                <div class="model-strip">
+                    {% for model in report_models %}
+                    <div class="model-chip">
+                        <span>{{ model.section }}</span>
+                        <strong>{{ model.name }}</strong>
+                        <small>{{ model.role }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <p class="eyebrow">Veri seti araştırması</p>
+                <div class="dataset-grid">
+                    {% for dataset in report_datasets %}
+                    <div class="dataset-card">
+                        <strong>{{ dataset.name }}</strong>
+                        <span>{{ dataset.source }} · {{ dataset.expected_examples }}</span>
+                        <small>{{ dataset.target }}</small>
+                        <em>{{ dataset.loaded_examples }} örnek yüklü</em>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="notes">
+            <div class="section-heading notes-heading">
+                <div>
+                    <p class="eyebrow">Hafıza</p>
+                    <h2>Kayıtlı Notlar</h2>
+                </div>
+            </div>
+            <form method="get" class="library-tools">
+                <input name="q" value="{{ query }}" placeholder="Notlarda, kavramlarda veya kaynak metinde ara">
+                <select name="method">
+                    <option value="all" {% if method_filter == "all" %}selected{% endif %}>Tüm yöntemler</option>
+                    <option value="smart" {% if method_filter == "smart" %}selected{% endif %}>Smart</option>
+                    <option value="compare" {% if method_filter == "compare" %}selected{% endif %}>Karşılaştır</option>
+                    <option value="ml" {% if method_filter == "ml" %}selected{% endif %}>ML</option>
+                    <option value="textrank" {% if method_filter == "textrank" %}selected{% endif %}>TextRank</option>
+                    <option value="bert" {% if method_filter == "bert" %}selected{% endif %}>BERT</option>
+                    <option value="t5" {% if method_filter == "t5" %}selected{% endif %}>T5</option>
+                </select>
+                <button type="submit">Filtrele</button>
+            </form>
+            <div class="grid">
+                {% for note in notes %}
+                <article class="note-card">
+                    <header>
+                        <div class="note-title-row">
+                            <h3>{{ note.title }}</h3>
+                            <div class="note-actions">
+                                <a href="{{ url_for('export_note', note_id=note.id) }}" class="mini-btn">Dışa aktar</a>
+                                <form method="post" action="{{ url_for('reanalyze_note', note_id=note.id) }}">
+                                    <button type="submit" class="mini-btn">Yeniden analiz</button>
+                                </form>
+                                <form method="post" action="{{ url_for('add_note_to_training', note_id=note.id) }}">
+                                    <button type="submit" class="mini-btn">Eğitime ekle</button>
+                                </form>
+                                <form method="post" action="{{ url_for('delete_note', note_id=note.id) }}">
+                                    <button type="submit" class="delete-btn" title="Notu sil">Sil</button>
+                                </form>
+                            </div>
+                        </div>
+                        {% set quality = quality_by_note[note.id] %}
+                        <div class="note-metrics">
+                            <span>{{ note.method.upper() }}</span>
+                            <span>%{{ (note.compression_ratio * 100)|round|int }} sıkıştırma</span>
+                            <span>{{ quality.source_words }} kelimeden {{ quality.summary_words }} kelimeye</span>
+                            <span>Metin: {{ quality.text_quality }}</span>
+                        </div>
+                    </header>
+                    <div class="summary">{{ note.summary_text | safe }}</div>
+                    <details class="concept-map">
+                        <summary>Kavram haritası</summary>
+                        <div class="concept-chain">
+                            {% for keyword in quality.keywords %}
+                            <span>{{ keyword }}</span>
+                            {% endfor %}
+                        </div>
+                    </details>
+                    <details class="study-panel">
+                        <summary>Çalışma soruları</summary>
+                        <ol>
+                            {% for question in note.questions_text.split("\n") if question %}
+                            <li>{{ question }}</li>
+                            {% endfor %}
+                        </ol>
+                    </details>
+                    <details class="source-preview">
+                        <summary>Kaynak metin</summary>
+                        <p>{{ note.original_text }}</p>
+                    </details>
+                </article>
+                {% else %}
+                <div class="empty-state">
+                    <h3>Henüz analiz yok</h3>
+                    <p>Bir PDF yüklediğinde özet, kavramlar ve çalışma soruları burada kart olarak görünecek.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Giriş | LearnAI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <h1>LearnAI</h1>
+        <p>Ders notlarını özetle, kavramları çıkar, kendini sorularla test et.</p>
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}<div class="flash">{{ messages[0] }}</div>{% endif %}
+        {% endwith %}
+        <form method="post">
+            <input name="username" placeholder="Kullanıcı adı" required>
+            <input name="password" type="password" placeholder="Şifre" required>
+            <button type="submit">Giriş Yap</button>
+        </form>
+        <a href="{{ url_for('register') }}">Hesap oluştur</a>
+    </main>
+</body>
+</html>
+
